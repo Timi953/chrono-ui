@@ -14,7 +14,7 @@ import {
   handleYearChange,
   setView,
 } from "@/utils/calendar-utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -61,8 +61,11 @@ export default function CalendarNav({
   const selectedDay = viewedDate.getDate();
   const selectedYear = viewedDate.getFullYear();
 
-  const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-  const dayOptions = generateDaysInMonth(daysInMonth);
+  // rerender-derived-state: Memoize day options to avoid recalculating on every render
+  const dayOptions = useMemo(() => {
+    const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+    return generateDaysInMonth(daysInMonth);
+  }, [selectedYear, selectedMonth]);
 
   const [daySelectOpen, setDaySelectOpen] = useState(false);
   const [monthSelectOpen, setMonthSelectOpen] = useState(false);
@@ -90,7 +93,7 @@ export default function CalendarNav({
               <Button
                 variant="outline"
                 role="combobox"
-                className="w-20 justify-between text-xs font-semibold"
+                className="w-20 justify-between text-xs typo-label"
               >
                 {selectedDay
                   ? dayOptions.find((day) => day.value === String(selectedDay))
@@ -144,7 +147,7 @@ export default function CalendarNav({
             <Button
               variant="outline"
               role="combobox"
-              className="flex w-[105px] justify-between overflow-hidden p-2 text-xs font-semibold md:text-sm md:w-[120px]"
+              className="flex w-[105px] justify-between overflow-hidden p-2 text-xs typo-label md:text-sm md:w-[120px]"
             >
               {selectedMonth
                 ? months.find((month) => month.value === String(selectedMonth))
@@ -193,7 +196,7 @@ export default function CalendarNav({
         {/* Year Lookup */}
 
         <Input
-          className="w-[75px] md:w-[85px] text-xs md:text-sm font-semibold"
+          className="w-[75px] md:w-[85px] text-xs md:text-sm typo-mono font-medium"
           type="number"
           value={selectedYear}
           onChange={(value) => handleYearChange(calendarRef, viewedDate, value)}
@@ -216,7 +219,7 @@ export default function CalendarNav({
         {/* Button to go to current date */}
 
         <Button
-          className="w-[90px] text-xs md:text-sm"
+          className="w-[90px] text-xs md:text-sm typo-label"
           variant="outline"
           onClick={() => {
             goToday(calendarRef);
@@ -246,7 +249,7 @@ export default function CalendarNav({
             >
               <GalleryVertical className="h-5 w-5" />
               {currentView === "timeGridDay" && (
-                <p className="text-xs md:text-sm">Day</p>
+                <p className="text-xs md:text-sm typo-label">Day</p>
               )}
             </TabsTrigger>
             <TabsTrigger
@@ -260,7 +263,7 @@ export default function CalendarNav({
             >
               <Tally3 className="h-5 w-5" />
               {currentView === "timeGridWeek" && (
-                <p className="text-xs md:text-sm">Week</p>
+                <p className="text-xs md:text-sm typo-label">Week</p>
               )}
             </TabsTrigger>
             <TabsTrigger
@@ -274,7 +277,7 @@ export default function CalendarNav({
             >
               <Table className="h-5 w-5 rotate-90" />
               {currentView === "dayGridMonth" && (
-                <p className="text-xs md:text-sm">Month</p>
+                <p className="text-xs md:text-sm typo-label">Month</p>
               )}
             </TabsTrigger>
           </TabsList>

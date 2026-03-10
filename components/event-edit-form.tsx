@@ -16,7 +16,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "./ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { HexColorPicker } from "react-colorful";
+// bundle-dynamic-imports: Lazy-load color picker
+import dynamic from "next/dynamic";
+const HexColorPicker = dynamic(
+  () => import("react-colorful").then((mod) => mod.HexColorPicker),
+  { ssr: false, loading: () => <div className="h-[200px] w-[200px] animate-pulse rounded-lg bg-muted" /> }
+);
 import {
   AlertDialog,
   AlertDialogAction,
@@ -69,8 +74,8 @@ export function EventEditForm({
   isDrag,
   displayButton,
 }: EventEditFormProps) {
-  const { addEvent, deleteEvent } = useEvents();
-  const { eventEditOpen, setEventEditOpen } = useEvents();
+  // rerender-defer-reads: Single useEvents() call instead of two
+  const { addEvent, deleteEvent, eventEditOpen, setEventEditOpen } = useEvents();
 
   const { toast } = useToast();
 
@@ -96,13 +101,14 @@ export function EventEditForm({
   };
 
   useEffect(() => {
+    if (!event) return;
     form.reset({
-      id: event?.id,
-      title: event?.title,
-      description: event?.description,
-      start: event?.start as Date,
-      end: event?.end as Date,
-      color: event?.backgroundColor,
+      id: event.id,
+      title: event.title,
+      description: event.description,
+      start: event.start as Date,
+      end: event.end as Date,
+      color: event.backgroundColor,
     });
   }, [form, event]);
 

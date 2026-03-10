@@ -1,21 +1,16 @@
 import { DarkModeToggle } from "./dark-mode-toggle";
-import Link from "next/link";
+import { TypographySwitcher } from "./typography-switcher";
 import { Separator } from "./ui/separator";
 
 export default function Footer() {
   return (
-    <div className="space-y-4 px-5 pb-5 text-xs md:text-sm">
+    <div className="space-y-4 px-5 pb-5 typo-body text-xs md:text-sm">
       <Separator />
-      <div className="flex flex-wrap items-center justify-between">
-        <p className="flex-shrink-0">
-          {`Built with ❤️ by `}
-          <Link href="https://github.com/robskinney" className="underline">
-            robskinney
-          </Link>
-          .
-        </p>
-
-        <DarkModeToggle />
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex items-center gap-3">
+          <TypographySwitcher />
+          <DarkModeToggle />
+        </div>
       </div>
     </div>
   );

@@ -1,9 +1,6 @@
 :root {
-  --fc-border-color: lightgray;
+  --fc-border-color: hsl(var(--border));
   --fc-page-bg-color: none;
-}
-.dark {
-  --fc-border-color: gray;
 }
 
 /* Removing borders */
@@ -36,8 +33,28 @@
   @apply h-6 !important;
 }
 
+/* Replace ugly dotted borders with clean subtle lines */
+.fc-timegrid-slot {
+  border-style: solid !important;
+  border-color: hsl(var(--border) / 0.15) !important;
+}
+
+/* Major hour lines get slightly more visibility */
+.fc .fc-timegrid-slot-minor {
+  border-top-style: solid !important;
+  border-top-color: hsl(var(--border) / 0.08) !important;
+}
+
+/* Vertical column dividers — clean solid */
+.fc .fc-timegrid-cols td {
+  border-style: solid !important;
+  border-color: hsl(var(--border) / 0.15) !important;
+}
+
 .fc-timegrid-slot-label-cushion {
+  font-family: var(--font-mono) !important;
   @apply text-xs font-light !important;
+  letter-spacing: 0.04em;
 }
 
 /* Setting cell colors */
@@ -55,7 +72,7 @@ td.fc-daygrid-day.fc-day.fc-day-today {
 }
 
 .fc-day-other {
-  @apply bg-gray-200 dark:bg-secondary !important;
+  @apply bg-muted/50 !important;
 }
 
 .fc-daygrid-day-top {
@@ -106,4 +123,58 @@ td.fc-daygrid-day.fc-day {
 
 .fc-daygrid-day-top {
   pointer-events: none !important;
+}
+
+/* FullCalendar inherits body font */
+.fc {
+  font-family: var(--font-body) !important;
+}
+
+/* Day header text in month grid */
+.fc .fc-col-header-cell {
+  font-family: var(--font-body) !important;
+  font-weight: var(--label-weight) !important;
+  letter-spacing: var(--label-tracking) !important;
+  text-transform: var(--label-transform) !important;
+  font-size: 0.75rem !important;
+}
+
+/* Now indicator uses style accent */
+.fc .fc-timegrid-now-indicator-line {
+  border-color: hsl(var(--style-accent)) !important;
+  border-width: 2px !important;
+}
+
+.fc .fc-timegrid-now-indicator-arrow {
+  border-color: hsl(var(--style-accent)) !important;
+}
+
+/* Phosphor Grid: restore visible grid borders */
+.style-phosphor .fc-scrollgrid {
+  border: 1px solid hsl(var(--border)) !important;
+}
+
+.style-phosphor .fc-theme-standard th {
+  border-right: 1px solid hsl(var(--border)) !important;
+}
+
+/* Silk Protocol: remove borders aggressively */
+.style-silk .fc-theme-standard td,
+.style-silk .fc-theme-standard th {
+  border-color: hsl(var(--border) / 0.3) !important;
+}
+
+/* Carbon Edge: sharp grid borders for developer feel */
+.style-carbon .fc-scrollgrid {
+  border: 1px solid hsl(var(--border)) !important;
+}
+
+.style-carbon .fc-theme-standard th {
+  border-right: 1px solid hsl(var(--border)) !important;
+}
+
+/* Aurora Soft: softer border treatment */
+.style-aurora .fc-theme-standard td,
+.style-aurora .fc-theme-standard th {
+  border-color: hsl(var(--border) / 0.5) !important;
 }

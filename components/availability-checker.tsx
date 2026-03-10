@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { DateTime, Duration, Interval } from "luxon";
 import {
   Select,
@@ -12,23 +12,29 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { ScrollArea } from "./ui/scroll-area";
 import { Card } from "./ui/card";
-import Script from "next/script";
 import { useEvents } from "@/context/events-context";
-import { CalendarEvent, earliestTime, latestTime } from "@/utils/data";
+import { earliestTime, latestTime } from "@/utils/data";
 import { getDateFromMinutes } from "@/lib/utils";
 import { AvailabilityCheckerEventAddForm } from "./availability-checker-event-add-form";
 import { TimePicker } from "./ui/time-picker/time-picker";
 
+// rerender-derived-state: Hoist constants outside component — these never change
+const earliestDate = getDateFromMinutes(earliestTime);
+const latestDate = getDateFromMinutes(latestTime);
+const earliestHour = earliestDate.getHours();
+const earliestMin = earliestDate.getMinutes();
+const latestHour = latestDate.getHours();
+const latestMin = latestDate.getMinutes();
+
 export default function AvailabilityChecker() {
   const { events, setAvailabilityCheckerEventAddOpen } = useEvents();
 
-  const earliestHour = getDateFromMinutes(earliestTime).getHours();
-  const earliestMin = getDateFromMinutes(earliestTime).getMinutes();
-  const latestHour = getDateFromMinutes(latestTime).getHours();
-  const latestMin = getDateFromMinutes(latestTime).getMinutes();
-
-  const dateObj = new Date();
-  dateObj.setDate(dateObj.getDate() - 1);
+  // rerender-lazy-state-init: Use initializer function for expensive default
+  const [disabledBefore] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d;
+  });
 
   const [date, setDate] = React.useState<Date | undefined>(new Date());
   const [availableSlots, setAvailableSlots] = useState<Date[]>([]);
@@ -37,133 +43,102 @@ export default function AvailabilityChecker() {
 
   const [selectedStartTime, setSelectedStartTime] = React.useState<
     Date | undefined
-  >(getDateFromMinutes(earliestTime));
+  >(() => getDateFromMinutes(earliestTime));
 
   const [selectedLastTime, setSelectedLastTime] = React.useState<
     Date | undefined
-  >(getDateFromMinutes(latestTime));
+  >(() => getDateFromMinutes(latestTime));
 
-  const [selectedSlotStart, setSelectedSlotStart] = useState(
-    JSON.parse(
-      JSON.stringify({
-        hour: earliestHour,
-        minute: earliestMin,
-        second: 0,
-        millisecond: 0,
-      })
-    )
-  );
+  const [selectedSlotStart, setSelectedSlotStart] = useState<Date>(() => {
+    const d = new Date();
+    d.setHours(earliestHour, earliestMin, 0, 0);
+    return d;
+  });
 
-  const [selectedSlotEnd, setSelectedSlotEnd] = useState(
-    new Date(
-      new Date(selectedSlotStart.toString()).getTime() + sessionLength * 60000
-    )
-  );
+  const [selectedSlotEnd, setSelectedSlotEnd] = useState<Date>(() => {
+    const d = new Date();
+    d.setHours(earliestHour, earliestMin, 0, 0);
+    return new Date(d.getTime() + sessionLength * 60000);
+  });
 
-  const handleSlotClick = (slot: Date) => {
+  // rerender-functional-setstate: Use useCallback for stable handler identity
+  const handleSlotClick = useCallback((slot: Date) => {
     setSelectedSlotStart(slot);
     setSelectedSlotEnd(
-      new Date(new Date(slot.toString()).getTime() + sessionLength * 60000)
+      new Date(slot.getTime() + sessionLength * 60000)
     );
-
     setAvailabilityCheckerEventAddOpen(true);
-  };
-
-  const dateToLuxonDateTime = (date: Date): DateTime => {
-    return DateTime.fromJSDate(date);
-  };
+  }, [sessionLength, setAvailabilityCheckerEventAddOpen]);
 
   const minSlotDuration = useMemo(
-    () =>
-      Duration.fromObject({
-        hours: 0,
-        minutes: sessionLength,
-      }),
+    () => Duration.fromObject({ minutes: sessionLength }),
     [sessionLength]
   );
 
-  const slotAvailable = (
-    from: DateTime,
-    to: DateTime,
-    events: CalendarEvent[]
-  ) => {
-    const fromU = from.set({ millisecond: 0 });
-    const toU = to.set({ millisecond: 0 });
-    for (const event of events) {
-      const eventStart = DateTime.fromJSDate(new Date(event.start)).set({
-        millisecond: 0,
-      });
-      const eventEnd = DateTime.fromJSDate(new Date(event.end)).set({
-        millisecond: 0,
-      });
+  // rerender-dependencies: Use primitive deps for start/end time hours/minutes
+  const startHours = selectedStartTime?.getHours() ?? earliestHour;
+  const startMinutes = selectedStartTime?.getMinutes() ?? 0;
+  const endHours = selectedLastTime?.getHours() ?? latestHour;
+  const endMinutes = selectedLastTime?.getMinutes() ?? 0;
 
-      if (fromU < eventEnd && toU > eventStart) {
-        return false; // Overlapping event found
-      }
-    }
-    return true;
-  };
+  // rerender-derived-state: Compute available slots with useMemo instead of useEffect+setState
+  const computedSlots = useMemo(() => {
+    if (!date) return [];
 
-  useEffect(() => {
-    const available: DateTime[] = [];
-    const unavailable: DateTime[] = [];
+    const available: Date[] = [];
+    const clampedStartHour = startHours < earliestHour ? earliestHour : startHours;
+    const clampedEndHour = endHours > latestHour ? latestHour : endHours;
 
-    let newStart = dateToLuxonDateTime(date!).set({
-      hour:
-        (selectedStartTime?.getHours() || earliestHour) < earliestHour
-          ? earliestHour
-          : selectedStartTime?.getHours() || earliestHour,
-      minute: selectedStartTime?.getMinutes() || 0,
+    let newStart = DateTime.fromJSDate(date).set({
+      hour: clampedStartHour,
+      minute: startMinutes,
       second: 0,
-      millisecond: 59,
+      millisecond: 0,
     });
 
-    const newEnd = dateToLuxonDateTime(date!).set({
-      hour:
-        (selectedLastTime?.getHours() || latestHour) > latestHour
-          ? latestHour
-          : selectedLastTime?.getHours() || latestHour,
-      minute: (selectedLastTime?.getMinutes() || 0) - sessionLength,
+    const newEnd = DateTime.fromJSDate(date).set({
+      hour: clampedEndHour,
+      minute: endMinutes - sessionLength,
       second: 59,
       millisecond: 59,
     });
 
     while (newStart < newEnd) {
       const currentSlotEnd = newStart.plus(minSlotDuration);
-      const slot = Interval.fromDateTimes(newStart, currentSlotEnd);
+      const fromU = newStart.set({ millisecond: 0 });
+      const toU = currentSlotEnd.set({ millisecond: 0 });
 
-      if (slotAvailable(slot.start!, slot.end!, events)) {
-        available.push(slot.start!);
-      } else {
-        unavailable.push(slot.start!);
+      // js-early-exit: Inline slot availability check to avoid function call overhead per slot
+      let isAvailable = true;
+      for (const event of events) {
+        const eventStart = DateTime.fromJSDate(new Date(event.start)).set({ millisecond: 0 });
+        const eventEnd = DateTime.fromJSDate(new Date(event.end)).set({ millisecond: 0 });
+        if (fromU < eventEnd && toU > eventStart) {
+          isAvailable = false;
+          break;
+        }
       }
 
-      newStart = newStart.plus({ minutes: 15 }); // Move to the next 15-minute interval
+      if (isAvailable) {
+        available.push(newStart.toJSDate());
+      }
+
+      newStart = newStart.plus({ minutes: 15 });
     }
 
-    setAvailableSlots(available.map((dt) => dt.toJSDate()));
+    return available;
+  }, [events, date, minSlotDuration, startHours, startMinutes, endHours, endMinutes, sessionLength]);
 
+  useEffect(() => {
+    setAvailableSlots(computedSlots);
     setLoading(false);
-  }, [
-    events,
-    date,
-    minSlotDuration,
-    selectedStartTime,
-    selectedLastTime,
-    earliestHour,
-    latestHour,
-    earliestMin,
-    latestMin,
-    sessionLength,
-  ]);
+  }, [computedSlots]);
 
+  // bundle-defer-third-party: Replace external script with CSS spinner
   if (loading) {
     return (
       <div className="flex items-center justify-center h-48">
-        <Script
-          type="module"
-          src="https://cdn.jsdelivr.net/npm/ldrs/dist/auto/tailspin.js"
-        />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
       </div>
     );
   }
@@ -172,7 +147,7 @@ export default function AvailabilityChecker() {
     <div className="mx-2 md:mx-5">
       <div className="flex flex-wrap justify-center space-x-2 text-xs md:text-md lg:text-base">
         <div className="flex flex-col items-center p-1">
-          Session Length
+          <span className="typo-label text-[0.65rem] mb-1">Session Length</span>
           <Select
             onValueChange={(value) => setSessionLength(parseInt(value, 10))}
             defaultValue={String(sessionLength)}
@@ -191,7 +166,7 @@ export default function AvailabilityChecker() {
           </Select>
         </div>
         <div className="flex flex-col items-center p-1">
-          Earliest Time
+          <span className="typo-label text-[0.65rem] mb-1">Earliest Time</span>
           <TimePicker
             date={selectedStartTime}
             setDate={setSelectedStartTime}
@@ -199,7 +174,7 @@ export default function AvailabilityChecker() {
           />
         </div>
         <div className="flex flex-col items-center p-1">
-          Latest Time
+          <span className="typo-label text-[0.65rem] mb-1">Latest Time</span>
           <TimePicker
             date={selectedLastTime}
             setDate={setSelectedLastTime}
@@ -215,7 +190,7 @@ export default function AvailabilityChecker() {
               mode="single"
               selected={date}
               onSelect={setDate}
-              disabled={(date) => date <= dateObj}
+              disabled={(date) => date <= disabledBefore}
               className="rounded-md border shadow-md"
             />
           </div>
@@ -226,7 +201,7 @@ export default function AvailabilityChecker() {
                 <Card
                   key={index}
                   onClick={() => handleSlotClick(slot)}
-                  className="flex py-2 px-4 my-2 mx-auto w-11/12 bg-secondary hover:bg-secondary/40 cursor-pointer hover:scale-[1.03] transition-all shadow-sm"
+                  className="flex py-2 px-4 my-2 mx-auto w-11/12 bg-secondary hover:bg-secondary/40 cursor-pointer hover:scale-[1.03] transition-all shadow-sm typo-mono"
                 >
                   {slot.toLocaleString("en-US", {
                     hour: "numeric",

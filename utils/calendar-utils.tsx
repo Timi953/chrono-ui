@@ -16,19 +16,20 @@ export function generateDaysInMonth(daysInMonth: number) {
   return daysArray;
 }
 
+// js-early-exit: Guard against null calendarRef before accessing API
 export function goPrev(calendarRef: calendarRef) {
-  const calendarApi = calendarRef.current!.getApi();
-  calendarApi.prev();
+  if (!calendarRef.current) return;
+  calendarRef.current.getApi().prev();
 }
 
 export function goNext(calendarRef: calendarRef) {
-  const calendarApi = calendarRef.current!.getApi();
-  calendarApi.next();
+  if (!calendarRef.current) return;
+  calendarRef.current.getApi().next();
 }
 
 export function goToday(calendarRef: calendarRef) {
-  const calendarApi = calendarRef.current!.getApi();
-  calendarApi.today();
+  if (!calendarRef.current) return;
+  calendarRef.current.getApi().today();
 }
 
 export function handleDayChange(
@@ -36,9 +37,9 @@ export function handleDayChange(
   currentDate: Date,
   day: string
 ) {
-  const calendarApi = calendarRef.current!.getApi();
+  if (!calendarRef.current) return;
   const newDate = currentDate.setDate(Number(day));
-  calendarApi.gotoDate(newDate);
+  calendarRef.current.getApi().gotoDate(newDate);
 }
 
 export function handleMonthChange(
@@ -46,10 +47,10 @@ export function handleMonthChange(
   currentDate: Date,
   month: string
 ) {
-  const calendarApi = calendarRef.current!.getApi();
+  if (!calendarRef.current) return;
   const newDate = new Date(currentDate);
   newDate.setMonth(Number(month) - 1);
-  calendarApi.gotoDate(newDate);
+  calendarRef.current.getApi().gotoDate(newDate);
 }
 
 export function handleYearChange(
@@ -57,9 +58,11 @@ export function handleYearChange(
   currentDate: Date,
   e: ChangeEvent<HTMLInputElement>
 ) {
-  const calendarApi = calendarRef.current!.getApi();
-  const newDate = currentDate.setFullYear(Number(e.target.value));
-  calendarApi.gotoDate(newDate);
+  if (!calendarRef.current) return;
+  const year = Number(e.target.value);
+  if (isNaN(year)) return;
+  const newDate = currentDate.setFullYear(year);
+  calendarRef.current.getApi().gotoDate(newDate);
 }
 
 export function setView(

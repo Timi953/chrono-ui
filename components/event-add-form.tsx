@@ -18,7 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "./ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { PlusIcon } from "lucide-react";
-import { HexColorPicker } from "react-colorful";
+// bundle-dynamic-imports: Lazy-load color picker (only needed when color popover opens)
+import dynamic from "next/dynamic";
+const HexColorPicker = dynamic(
+  () => import("react-colorful").then((mod) => mod.HexColorPicker),
+  { ssr: false, loading: () => <div className="h-[200px] w-[200px] animate-pulse rounded-lg bg-muted" /> }
+);
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,8 +66,8 @@ interface EventAddFormProps {
 }
 
 export function EventAddForm({ start, end }: EventAddFormProps) {
-  const { events, addEvent } = useEvents();
-  const { eventAddOpen, setEventAddOpen } = useEvents();
+  // rerender-defer-reads: Single useEvents() call instead of two
+  const { events, addEvent, eventAddOpen, setEventAddOpen } = useEvents();
 
   const { toast } = useToast();
 
@@ -70,15 +75,19 @@ export function EventAddForm({ start, end }: EventAddFormProps) {
     resolver: zodResolver(eventAddFormSchema)
   });
 
+  // rerender-dependencies: Use primitive deps (timestamps) instead of Date objects
+  const startTime = start.getTime();
+  const endTime = end.getTime();
   useEffect(() => {
     form.reset({
       title: "",
       description: "",
-      start: start,
-      end: end,
+      start: new Date(startTime),
+      end: new Date(endTime),
       color: "#76c7ef"
     });
-  }, [form, start, end]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startTime, endTime]);
 
   async function onSubmit(data: EventAddFormValues) {
     const newEvent = {

@@ -1,6 +1,6 @@
 "use client";
 import { CalendarEvent, initialEvents } from "@/utils/data";
-import React, { createContext, ReactNode, useContext, useState } from "react";
+import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from "react";
 
 interface Event {
   id: string;
@@ -54,34 +54,37 @@ export const EventsProvider: React.FC<{ children: ReactNode }> = ({
   const [availabilityCheckerEventAddOpen, setAvailabilityCheckerEventAddOpen] =
     useState(false);
 
-  const addEvent = (event: CalendarEvent) => {
+  // rerender-functional-setstate: Stable callbacks via useCallback
+  const addEvent = useCallback((event: CalendarEvent) => {
     setEvents((prevEvents) => [...prevEvents, event]);
-  };
+  }, []);
 
-  const deleteEvent = (id: string) => {
+  // js-set-map-lookups: Use string comparison consistently (no Number() conversion)
+  const deleteEvent = useCallback((id: string) => {
     setEvents((prevEvents) =>
-      prevEvents.filter((event) => Number(event.id) !== Number(id))
+      prevEvents.filter((event) => String(event.id) !== String(id))
     );
-  };
+  }, []);
+
+  // rerender-memo-with-default-value: Stabilize context value
+  const value = useMemo(() => ({
+    events,
+    addEvent,
+    deleteEvent,
+    eventViewOpen,
+    setEventViewOpen,
+    eventAddOpen,
+    setEventAddOpen,
+    eventEditOpen,
+    setEventEditOpen,
+    eventDeleteOpen,
+    setEventDeleteOpen,
+    availabilityCheckerEventAddOpen,
+    setAvailabilityCheckerEventAddOpen,
+  }), [events, addEvent, deleteEvent, eventViewOpen, eventAddOpen, eventEditOpen, eventDeleteOpen, availabilityCheckerEventAddOpen]);
 
   return (
-    <EventsContext.Provider
-      value={{
-        events,
-        addEvent,
-        deleteEvent,
-        eventViewOpen,
-        setEventViewOpen,
-        eventAddOpen,
-        setEventAddOpen,
-        eventEditOpen,
-        setEventEditOpen,
-        eventDeleteOpen,
-        setEventDeleteOpen,
-        availabilityCheckerEventAddOpen,
-        setAvailabilityCheckerEventAddOpen,
-      }}
-    >
+    <EventsContext.Provider value={value}>
       {children}
     </EventsContext.Provider>
   );

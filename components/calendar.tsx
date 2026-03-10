@@ -17,7 +17,7 @@ import multiMonthPlugin from "@fullcalendar/multimonth";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 
-import { useRef, useState } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 import CalendarNav from "./calendar-nav";
 import { CalendarEvent, earliestTime, latestTime } from "@/utils/data";
 import { getDateFromMinutes } from "@/lib/utils";
@@ -37,6 +37,90 @@ type DayRenderProps = {
   info: DayCellContentArg;
 };
 
+// rerender-memo: Extract sub-components outside parent and wrap with React.memo
+const EventItem = memo(function EventItem({ info }: EventItemProps) {
+  const { event } = info;
+  const [left, right] = info.timeText.split(" - ");
+
+  return (
+    <div className="overflow-hidden w-full">
+      {info.view.type === "dayGridMonth" ? (
+        <div
+          style={{ backgroundColor: info.backgroundColor }}
+          className="flex flex-col rounded-md w-full px-2 py-1 line-clamp-1 text-[0.5rem] sm:text-[0.6rem] md:text-xs"
+        >
+          <p className="typo-body font-medium text-gray-950 line-clamp-1 w-11/12">
+            {event.title}
+          </p>
+          <p className="typo-mono text-gray-800">{left}</p>
+          <p className="typo-mono text-gray-800">{right}</p>
+        </div>
+      ) : (
+        <div className="flex flex-col space-y-0 text-[0.5rem] sm:text-[0.6rem] md:text-xs">
+          <p className="typo-body font-medium w-full text-gray-950 line-clamp-1">
+            {event.title}
+          </p>
+          <p className="typo-mono text-gray-800 line-clamp-1">{`${left} - ${right}`}</p>
+        </div>
+      )}
+    </div>
+  );
+});
+
+const DayHeader = memo(function DayHeader({ info }: DayHeaderProps) {
+  const [weekday] = info.text.split(" ");
+
+  return (
+    <div className="flex items-center h-full overflow-hidden">
+      {info.view.type === "timeGridDay" ? (
+        <div className="flex flex-col rounded-sm">
+          <p>
+            {info.date.toLocaleDateString("en-US", {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </p>
+        </div>
+      ) : info.view.type === "timeGridWeek" ? (
+        <div className="flex flex-col space-y-0.5 rounded-sm items-center w-full text-xs sm:text-sm md:text-md">
+          <p className="flex typo-label">{weekday}</p>
+          {info.isToday ? (
+            <div className="flex bg-primary h-6 w-6 rounded-full items-center justify-center text-xs sm:text-sm md:text-md">
+              <p className="typo-mono font-light text-primary-foreground">
+                {info.date.getDate()}
+              </p>
+            </div>
+          ) : (
+            <div className="h-6 w-6 rounded-full items-center justify-center">
+              <p className="typo-mono font-light">{info.date.getDate()}</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col rounded-sm">
+          <p>{weekday}</p>
+        </div>
+      )}
+    </div>
+  );
+});
+
+const DayRender = memo(function DayRender({ info }: DayRenderProps) {
+  const showTodayHighlight = info.view.type === "dayGridMonth" && info.isToday;
+  return (
+    <div className="flex">
+      <div className={`flex h-7 w-7 rounded-full items-center justify-center text-sm typo-mono ${showTodayHighlight ? "bg-primary text-primary-foreground" : ""}`}>
+        {info.dayNumberText}
+      </div>
+    </div>
+  );
+});
+
+// rerender-derived-state: Hoist time strings outside component — they never change
+const calendarEarliestTime = `${getDateFromMinutes(earliestTime).getHours().toString().padStart(2, "0")}:${getDateFromMinutes(earliestTime).getMinutes().toString().padStart(2, "0")}`;
+const calendarLatestTime = `${getDateFromMinutes(latestTime).getHours().toString().padStart(2, "0")}:${getDateFromMinutes(latestTime).getMinutes().toString().padStart(2, "0")}`;
+
 export default function Calendar() {
   const { events, setEventAddOpen, setEventEditOpen, setEventViewOpen } =
     useEvents();
@@ -53,7 +137,7 @@ export default function Calendar() {
   >();
   const [isDrag, setIsDrag] = useState(false);
 
-  const handleEventClick = (info: EventClickArg) => {
+  const handleEventClick = useCallback((info: EventClickArg) => {
     const event: CalendarEvent = {
       id: info.event.id,
       title: info.event.title,
@@ -67,9 +151,9 @@ export default function Calendar() {
     setSelectedOldEvent(event);
     setSelectedEvent(event);
     setEventViewOpen(true);
-  };
+  }, [setEventViewOpen]);
 
-  const handleEventChange = (info: EventChangeArg) => {
+  const handleEventChange = useCallback((info: EventChangeArg) => {
     const event: CalendarEvent = {
       id: info.event.id,
       title: info.event.title,
@@ -92,117 +176,15 @@ export default function Calendar() {
     setSelectedOldEvent(oldEvent);
     setSelectedEvent(event);
     setEventEditOpen(true);
-  };
+  }, [setEventEditOpen]);
 
-  const EventItem = ({ info }: EventItemProps) => {
-    const { event } = info;
-    const [left, right] = info.timeText.split(" - ");
-
-    return (
-      <div className="overflow-hidden w-full">
-        {info.view.type == "dayGridMonth" ? (
-          <div
-            style={{ backgroundColor: info.backgroundColor }}
-            className={`flex flex-col rounded-md w-full px-2 py-1 line-clamp-1 text-[0.5rem] sm:text-[0.6rem] md:text-xs`}
-          >
-            <p className="font-semibold text-gray-950 line-clamp-1 w-11/12">
-              {event.title}
-            </p>
-
-            <p className="text-gray-800">{left}</p>
-            <p className="text-gray-800">{right}</p>
-          </div>
-        ) : (
-          <div className="flex flex-col space-y-0 text-[0.5rem] sm:text-[0.6rem] md:text-xs">
-            <p className="font-semibold w-full text-gray-950 line-clamp-1">
-              {event.title}
-            </p>
-            <p className="text-gray-800 line-clamp-1">{`${left} - ${right}`}</p>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const DayHeader = ({ info }: DayHeaderProps) => {
-    const [weekday] = info.text.split(" ");
-
-    return (
-      <div className="flex items-center h-full overflow-hidden">
-        {info.view.type == "timeGridDay" ? (
-          <div className="flex flex-col rounded-sm">
-            <p>
-              {info.date.toLocaleDateString("en-US", {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </p>
-          </div>
-        ) : info.view.type == "timeGridWeek" ? (
-          <div className="flex flex-col space-y-0.5 rounded-sm items-center w-full text-xs sm:text-sm md:text-md">
-            <p className="flex font-semibold">{weekday}</p>
-            {info.isToday ? (
-              <div className="flex bg-black dark:bg-white h-6 w-6 rounded-full items-center justify-center text-xs sm:text-sm md:text-md">
-                <p className="font-light dark:text-black text-white">
-                  {info.date.getDate()}
-                </p>
-              </div>
-            ) : (
-              <div className="h-6 w-6 rounded-full items-center justify-center">
-                <p className="font-light">{info.date.getDate()}</p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col rounded-sm">
-            <p>{weekday}</p>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const DayRender = ({ info }: DayRenderProps) => {
-    return (
-      <div className="flex">
-        {info.view.type == "dayGridMonth" && info.isToday ? (
-          <div className="flex h-7 w-7 rounded-full bg-black dark:bg-white items-center justify-center text-sm text-white dark:text-black">
-            {info.dayNumberText}
-          </div>
-        ) : (
-          <div className="flex h-7 w-7 rounded-full items-center justify-center text-sm">
-            {info.dayNumberText}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const handleDateSelect = (info: DateSelectArg) => {
+  const handleDateSelect = useCallback((info: DateSelectArg) => {
     setSelectedStart(info.start);
     setSelectedEnd(info.end);
-  };
+  }, []);
 
-  const earliestHour = getDateFromMinutes(earliestTime)
-    .getHours()
-    .toString()
-    .padStart(2, "0");
-  const earliestMin = getDateFromMinutes(earliestTime)
-    .getMinutes()
-    .toString()
-    .padStart(2, "0");
-  const latestHour = getDateFromMinutes(latestTime)
-    .getHours()
-    .toString()
-    .padStart(2, "0");
-  const latestMin = getDateFromMinutes(latestTime)
-    .getMinutes()
-    .toString()
-    .padStart(2, "0");
-
-  const calendarEarliestTime = `${earliestHour}:${earliestMin}`;
-  const calendarLatestTime = `${latestHour}:${latestMin}`;
+  const handleDateClick = useCallback(() => setEventAddOpen(true), [setEventAddOpen]);
+  const handleDatesSet = useCallback((dates: { view: { currentStart: Date } }) => setViewedDate(dates.view.currentStart), []);
 
   return (
     <div className="space-y-5">
@@ -250,11 +232,11 @@ export default function Calendar() {
           dayCellContent={(dayInfo) => <DayRender info={dayInfo} />}
           eventContent={(eventInfo) => <EventItem info={eventInfo} />}
           dayHeaderContent={(headerInfo) => <DayHeader info={headerInfo} />}
-          eventClick={(eventInfo) => handleEventClick(eventInfo)}
-          eventChange={(eventInfo) => handleEventChange(eventInfo)}
+          eventClick={handleEventClick}
+          eventChange={handleEventChange}
           select={handleDateSelect}
-          datesSet={(dates) => setViewedDate(dates.view.currentStart)}
-          dateClick={() => setEventAddOpen(true)}
+          datesSet={handleDatesSet}
+          dateClick={handleDateClick}
           nowIndicator
           editable
           selectable
